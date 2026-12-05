@@ -1,9 +1,9 @@
 name: MRECON CI
 on:
   push:
-    branches: [main, recon-foundation, security-hardening, authorized-research-workspace]
+    branches: [main, recon-foundation, security-hardening, authorized-research-workspace, geoint-global-workspace, geoint-stability-casefiles-secure-audit]
   pull_request:
-    branches: [main, security-hardening]
+    branches: [main, security-hardening, authorized-research-workspace, geoint-global-workspace]
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: PYTHONPATH=. pytest -q
       - run: python -m compileall -q app
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -32,13 +33,52 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo build --manifest-path wasm/geoint/Cargo.toml --release --target wasm32-unknown-unknown
+      - run: mkdir -p public && cp wasm/geoint/target/wasm32-unknown-unknown/release/mrecon_geoint.wasm public/
       - run: npm install
       - run: npm run build
-  containers:
-    runs-on: ubuntu-latest
+
+  container-backend-arm64:
+    name: Backend Docker (native ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - run: docker buildx build --platform linux/arm64 -f backend/Dockerfile backend
-      - run: docker buildx build --platform linux/arm64 -f frontend/Dockerfile frontend
+      - uses: docker/setup-buildx-action@v4
+      - name: Build and verify backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          platforms: linux/arm64
+          tags: mrecon/backend:ci
+          load: true
+          cache-from: type=gha,scope=mrecon-backend-arm64
+          cache-to: type=gha,mode=max,scope=mrecon-backend-arm64
+      - name: Verify backend image architecture
+        run: |
+          docker image inspect mrecon/backend:ci --format '{{.Os}}/{{.Architecture}}' | grep -Fx 'linux/arm64'
+
+  container-frontend-arm64:
+    name: Frontend Docker (native ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Build and verify frontend image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          platforms: linux/arm64
+          tags: mrecon/frontend:ci
+          load: true
+          cache-from: type=gha,scope=mrecon-frontend-arm64
+          cache-to: type=gha,mode=max,scope=mrecon-frontend-arm64
+      - name: Verify frontend image architecture
+        run: |
+          docker image inspect mrecon/frontend:ci --format '{{.Os}}/{{.Architecture}}' | grep -Fx 'linux/arm64'
