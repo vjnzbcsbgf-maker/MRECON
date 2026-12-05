@@ -74,3 +74,25 @@ def test_observation_requires_coordinate_pair(tmp_path, monkeypatch):
             "kind": "GEOINT", "title": "Incomplete coordinate pair", "latitude": 20
         })
         assert response.status_code == 422
+
+def test_readonly_role_can_read_but_cannot_write(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "READONLY_KEYS", {"readonly-test-key-with-32-chars"})
+    with client_for(tmp_path, monkeypatch) as client:
+        viewer = {"X-MRECON-Key": "readonly-test-key-with-32-chars"}
+        assert client.get("/api/v1/cases", headers=viewer).status_code == 200
+        denied = client.post("/api/v1/cases", headers=viewer, json={"title": "Blocked viewer"})
+        assert denied.status_code == 403
+
+def test_unknown_fields_are_rejected(tmp_path, monkeypatch):
+    with client_for(tmp_path, monkeypatch) as client:
+        headers = {"X-MRECON-Key": "test-key-with-more-than-24-chars"}
+        response = client.post("/api/v1/cases", headers=headers, json={
+            "title": "Strict schema test", "unexpected": "not accepted"
+        })
+        assert response.status_code == 422
+
+def test_security_headers_are_present(tmp_path, monkeypatch):
+    with client_for(tmp_path, monkeypatch) as client:
+        response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
