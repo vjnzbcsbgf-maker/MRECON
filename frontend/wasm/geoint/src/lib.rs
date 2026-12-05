@@ -33,3 +33,8 @@ fn luminance(data: &[u8], pixel: usize) -> u16 {
     // Integer approximation of Rec. 601 luma.
     (77u16 * data[i] as u16 + 150u16 * data[i + 1] as u16 + 29u16 * data[i + 2] as u16) >> 8
 }
+
+#[panic_handler]
+fn panic(_info: &core::panic::PanicInfo) -> ! {
+    loop {}
+}
