@@ -4,12 +4,19 @@ services:
       context: ./backend
     environment:
       MRECON_API_KEY: ${MRECON_API_KEY:?Set MRECON_API_KEY in .env}
+      MRECON_READONLY_API_KEYS: ${MRECON_READONLY_API_KEYS:-}
       MRECON_DB_PATH: /data/mrecon.db
       MRECON_CORS_ORIGINS: http://localhost:8080
     volumes:
       - mrecon_data:/data
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
     expose: ["8000"]
     restart: unless-stopped
+    init: true
+    read_only: true
+    pids_limit: 100
+    mem_limit: 768m
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
@@ -25,6 +32,14 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+      - /var/cache/nginx:size=32m,noexec,nosuid,nodev
+      - /var/run:size=8m,noexec,nosuid,nodev
+    pids_limit: 50
+    mem_limit: 256m
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 volumes:
