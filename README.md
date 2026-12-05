@@ -70,3 +70,13 @@ This release provides instance-level API-key roles (administrator and read-only)
 ## Roadmap
 
 Next hardening work: user accounts and roles, encrypted backups, exportable evidence bundles, source-specific feed adapters with SSRF-safe allowlists, schema migrations, and on-device UNO Q performance testing.
+
+## GeoINT stability, case files and local audit
+
+- The Nginx Content Security Policy explicitly permits the Esri satellite and MapLibre elevation tile hosts used by the GeoINT view, while retaining a restricted origin allowlist. If Esri tiles fail, the globe switches to an OpenStreetMap fallback layer.
+- Map containers resize when their panels change dimensions; the UI applies wrapping and minimum-width rules to prevent long case titles, URLs and evidence notes from stretching the layout.
+- Case files can be opened directly from the dashboard, authorized-research register and case registry. The detail view groups observations linked to that case and provides shortcuts back to GEOINT and evidence entry.
+- Browser-local audit entries are encrypted with AES-256-GCM. A 256-bit key is derived from the entered API key using HKDF-SHA-256 and a random local salt. The API key is not written into the audit journal. Browser Web Crypto requires a secure context, so access the workspace over HTTPS (for example, private Tailscale Serve) or localhost. The journal is local to that browser profile and is not a server-side, tamper-proof or multi-user audit log; clearing browser storage removes it.
+- The threat-intelligence workspace includes passive cross-case correlation for indicators already present in analyst-entered assets and observations (domains, IPv4 addresses and common file hashes). It performs no scanning, probing or external lookups.
+- The Rust WebAssembly module computes a compact 64-bit perceptual fingerprint from a user-supplied image in the browser. It is useful for repeatable visual comparison only; it does not identify a place, person, address or image source. EXIF/XMP GPS remains unverified file metadata and should be corroborated independently.
+- Build requirements: Docker builds the Rust/WASM module before the Vite frontend. The frontend CI also compiles the module before running the production build.
