@@ -40,5 +40,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
-      - uses: docker buildx build --platform linux/arm64 -f backend/Dockerfile backend
-      - uses: docker buildx build --platform linux/arm64 -f frontend/Dockerfile frontend
+      - run: docker buildx build --platform linux/arm64 -f backend/Dockerfile backend
+      - run: docker buildx build --platform linux/arm64 -f frontend/Dockerfile frontend
