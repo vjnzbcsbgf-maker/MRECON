@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
 
 DB_PATH = Path(os.getenv("MRECON_DB_PATH", "./mrecon.db"))
 API_KEY = os.getenv("MRECON_API_KEY", "")
@@ -78,7 +78,7 @@ class CaseUpdate(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     kind: Literal["NEWS","GOVERNMENT","RESEARCH","SOCIAL","TECHNICAL","OTHER"] = "OTHER"
-    url: str = Field(min_length=8, max_length=500)
+    url: HttpUrl
     reliability: Literal["UNASSESSED","HIGH","MEDIUM","LOW"] = "UNASSESSED"
     notes: str = Field(default="", max_length=2000)
 
@@ -153,7 +153,7 @@ def create_source(payload: SourceCreate):
     sid, stamp = str(uuid4()), now()
     with db() as conn:
         conn.execute("INSERT INTO sources VALUES (?,?,?,?,?,?,?)",
-                     (sid,payload.name,payload.kind,payload.url,payload.reliability,payload.notes,stamp))
+                     (sid,payload.name,payload.kind,str(payload.url),payload.reliability,payload.notes,stamp))
         event(conn,"INFO",f"Source registered: {payload.name}")
     return {"id":sid,**payload.model_dump(),"created_at":stamp}
 
