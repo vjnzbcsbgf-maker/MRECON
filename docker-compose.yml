@@ -20,7 +20,7 @@ services:
   web:
     build:
       context: ./frontend
-    ports: ["8080:80"]
+    ports: ["8080:8080"]
     depends_on:
       api:
         condition: service_healthy
