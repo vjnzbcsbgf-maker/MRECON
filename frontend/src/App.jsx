@@ -14,9 +14,37 @@ function Metric({label,value,Icon}){return <div className="metric"><div classNam
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function MapView({rows,onPick}) {
  const el=useRef(null),map=useRef(null),pins=useRef([]);
- useEffect(()=>{if(!el.current||map.current)return;const m=new maplibregl.Map({container:el.current,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap contributors"}},layers:[{id:"osm",type:"raster",source:"osm"}]},center:[0,18],zoom:1.35});m.addControl(new maplibregl.NavigationControl(),"top-right");map.current=m;return()=>{pins.current.forEach(p=>p.remove());m.remove();map.current=null}},[]);
- useEffect(()=>{if(!map.current)return;pins.current.forEach(p=>p.remove());pins.current=[];const valid=rows.filter(x=>Number.isFinite(Number(x.latitude))&&Number.isFinite(Number(x.longitude))&&x.latitude!==null&&x.longitude!==null);const bounds=new maplibregl.LngLatBounds();valid.forEach(x=>{const point=[Number(x.longitude),Number(x.latitude)];bounds.extend(point);const marker=new maplibregl.Marker({color:"#dce3eb"}).setLngLat(point).setPopup(new maplibregl.Popup({offset:18}).setText(String(x.title||"Untitled observation"))).addTo(map.current);pins.current.push(marker)});if(valid.length===1)map.current.flyTo({center:[Number(valid[0].longitude),Number(valid[0].latitude)],zoom:8,duration:700});else if(valid.length>1)map.current.fitBounds(bounds,{padding:48,maxZoom:10,duration:700})},[rows]);
- return <div className="mapbox"><div className="mapcanvas" ref={el}/><div className="maplegend"><span>● Analyst-entered coordinates</span><span>© OpenStreetMap</span></div></div>
+ const [mapError,setMapError]=useState("");
+ useEffect(()=>{
+  if(!el.current||map.current)return;
+  let m,observer;
+  try{
+   m=new maplibregl.Map({container:el.current,style:{version:8,sources:{
+    osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap contributors"},
+    imagery:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,attribution:"Tiles © Esri"}
+   },layers:[
+    {id:"osm",type:"raster",source:"osm"},
+    {id:"imagery-fallback",type:"raster",source:"imagery",layout:{visibility:"none"}}
+   ]},center:[0,18],zoom:1.35});
+   m.addControl(new maplibregl.NavigationControl(),"top-right");
+   m.on("load",()=>requestAnimationFrame(()=>m.resize()));
+   m.on("error",e=>{const source=e?.sourceId||e?.source?.id||"";if(source==="osm"&&m.getLayer("imagery-fallback")){m.setLayoutProperty("imagery-fallback","visibility","visible");setMapError("OSM tiles unavailable; Esri imagery fallback active.")}});
+   map.current=m;
+   observer=new ResizeObserver(()=>m&&m.resize());observer.observe(el.current);
+  }catch(e){setMapError("Map initialization failed: "+e.message)}
+  return ()=>{observer?.disconnect();pins.current.forEach(p=>p.remove());m?.remove();map.current=null};
+ },[]);
+ useEffect(()=>{
+  if(!map.current)return;
+  const m=map.current;pins.current.forEach(p=>p.remove());pins.current=[];
+  const valid=rows.filter(x=>x.latitude!=null&&x.longitude!=null&&Number.isFinite(Number(x.latitude))&&Number.isFinite(Number(x.longitude))&&Math.abs(Number(x.latitude))<=90&&Math.abs(Number(x.longitude))<=180);
+  const bounds=new maplibregl.LngLatBounds();
+  valid.forEach(x=>{const point=[Number(x.longitude),Number(x.latitude)];bounds.extend(point);const marker=new maplibregl.Marker({color:"#dce3eb"}).setLngLat(point).setPopup(new maplibregl.Popup({offset:18}).setText(String(x.title||"Untitled observation"))).addTo(m);pins.current.push(marker)});
+  if(valid.length===1)m.flyTo({center:[Number(valid[0].longitude),Number(valid[0].latitude)],zoom:8,duration:700});
+  else if(valid.length>1)m.fitBounds(bounds,{padding:48,maxZoom:10,duration:700});
+  requestAnimationFrame(()=>m.resize());
+ },[rows]);
+ return <div className="mapbox"><div className="mapcanvas" ref={el}/><div className="maplegend"><span>● Analyst-entered coordinates</span><span>{mapError||"© OpenStreetMap / Esri fallback"}</span></div></div>
 }
 function CaseRows({rows,onStatus,detail=false,onOpen=()=>{}}){return <div className="case-list">{rows.map(c=><div className="case-row" key={c.id}><FileText size={15}/><div className="case-info"><b>{c.title}</b><small>{c.category} · {stamp(c.updated_at)}</small>{detail&&c.summary&&<p>{c.summary}</p>}</div><select aria-label={"Status for "+c.title} value={c.status} onChange={e=>onStatus(c,e.target.value)}><option>OPEN</option><option>ACTIVE</option><option>CLOSED</option></select><button type="button" className="case-open" onClick={()=>onOpen(c)}>OPEN FILE ↗</button></div>)}{!rows.length&&<p className="empty">No records yet.</p>}</div>}
 export default function App(){
