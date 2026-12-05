@@ -71,7 +71,17 @@ def require_api_key(request: Request, x_mrecon_key: str | None = Header(default=
         return "viewer"
     raise HTTPException(status_code=401, detail="Unauthorized")
 
-app = FastAPI(title="MRECON API", version="0.3.0", docs_url=None, redoc_url=None)\n\n@app.middleware("http")\nasync def security_headers(request: Request, call_next):\n    response = await call_next(request)\n    response.headers["X-Content-Type-Options"] = "nosniff"\n    response.headers["X-Frame-Options"] = "DENY"\n    response.headers["Referrer-Policy"] = "no-referrer"\n    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"\n    response.headers["Cache-Control"] = "no-store"\n    return response
+app = FastAPI(title="MRECON API", version="0.3.0", docs_url=None, redoc_url=None)
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 origins = [x.strip() for x in os.getenv("MRECON_CORS_ORIGINS", "http://localhost:8080").split(",") if x.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET","POST","PATCH"], allow_headers=["*"])
 
@@ -79,7 +89,10 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET","
 def startup():
     init_db()
 
-class StrictModel(BaseModel):\n    model_config = {"extra": "forbid", "str_strip_whitespace": True}\n\nclass CaseCreate(StrictModel):
+class StrictModel(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+
+class CaseCreate(StrictModel):
     title: str = Field(min_length=3, max_length=120)
     category: Literal["GEOINT","OSINT","ASSET","THREAT","GENERAL"] = "GENERAL"
     summary: str = Field(default="", max_length=4000)
