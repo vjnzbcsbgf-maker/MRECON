@@ -13,6 +13,13 @@ MRECON is a self-hosted, ARM64-friendly analyst workspace for lawful OSINT, GEOI
 - Case management and event audit trail
 - API-key authentication with administrator and optional read-only roles, strict request schemas, response security headers, SQLite persistence, Docker Compose isolation, and ARM64 CI
 
+
+## Global GeoINT workspace
+
+The GEOINT workspace adds a worldwide satellite basemap, a globe projection, optional 3D terrain, and a browser-local image evidence inspector. The inspector accepts user-supplied images only after an explicit permission confirmation and reads available EXIF/TIFF metadata in the browser with Exifr. Images are not uploaded to the MRECON API by this feature. Embedded GPS is reported as file metadata, never represented as a visual inference.
+
+Visual review is an analyst worksheet for documenting public landmarks, signage, and independently verifiable references. It does not perform face search, private-person tracking, automated residence identification, or covert geolocation. A visual hypothesis must be corroborated by independent public sources and clearly distinguished from confirmed metadata. Satellite imagery and terrain tiles are external services and require internet access; provider terms, availability, and attribution apply. The terrain layer uses MapLibre demo elevation tiles and is intended as a visualization layer, not a survey-grade elevation product.
+
 ## Deploy on Arduino UNO Q
 
 Requires Docker Engine and Docker Compose plugin.
