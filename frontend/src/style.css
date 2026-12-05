@@ -68,3 +68,7 @@ body{overflow-wrap:anywhere;word-break:normal}
  .case-detail-actions{display:grid;grid-template-columns:1fr}
  .case-detail-actions button{width:100%}
 }
+
+.correlation-value{max-width:260px;overflow-wrap:anywhere;word-break:break-all}
+.tablewrap table{min-width:640px}
+.tablewrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
