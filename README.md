@@ -5,13 +5,13 @@ MRECON is a self-hosted, ARM64-friendly analyst workspace for lawful OSINT, GEOI
 ## Current modules
 
 - Operations dashboard with live API-backed counters and an event log
-- Interactive MapLibre map with OpenStreetMap attribution; plots only coordinates explicitly entered by an analyst
+- Interactive MapLibre map with OpenStreetMap attribution, automatic zoom-to-records, and explicit analyst-entered coordinates
 - OSINT observation register with source and case relationships
 - Source registry with analyst-assessed reliability
 - Threat-intelligence observation board (manual, source-attributed records; no fake live feeds)
 - Asset inventory for owned, authorized, or reference assets; no scanning is performed
 - Case management and event audit trail
-- Session-scoped API key, SQLite persistence, Docker Compose, and ARM64 CI
+- API-key authentication with administrator and optional read-only roles, strict request schemas, response security headers, SQLite persistence, Docker Compose isolation, and ARM64 CI
 
 ## Deploy on Arduino UNO Q
 
@@ -20,7 +20,7 @@ Requires Docker Engine and Docker Compose plugin.
 ```sh
 git clone https://github.com/vjnzbcsbgf-maker/MRECON.git
 cd MRECON
-git checkout recon-foundation
+git checkout security-hardening
 cp .env.example .env
 openssl rand -hex 32
 # Put the generated value in MRECON_API_KEY in .env
@@ -43,7 +43,7 @@ The deployment uses one Python API container, SQLite, and a static Nginx fronten
 
 ## API
 
-All `/api/v1/*` endpoints require `X-MRECON-Key`.
+All `/api/v1/*` endpoints require `X-MRECON-Key`. The `MRECON_API_KEY` is the administrator credential. Optional comma-separated `MRECON_READONLY_API_KEYS` credentials can read data but cannot create or modify records. Keep each credential private and at least 24 characters.
 
 - `GET /health`
 - `GET /api/v1/overview`
@@ -58,7 +58,7 @@ All `/api/v1/*` endpoints require `X-MRECON-Key`.
 
 MRECON is not an anonymity system, a law-enforcement tool, or a people-tracking platform. It does not provide covert geolocation, credential harvesting, intrusive scanning, or automatic attribution of individuals. GEOINT pins must be analyst-entered and linked to public/contextual sources where possible. Assess only assets you own or are explicitly authorized to assess. Reliability and confidence are analyst assessments, not machine-verified truth.
 
-The API key is a single shared-instance credential, not multi-user identity management. Put the UI behind a trusted private network, rotate the key if exposed, and back up the Docker volume before upgrades. Do not treat the current baseline as a hardened internet-facing deployment.
+This release provides instance-level API-key roles (administrator and read-only), not individual named accounts or per-user identity/audit attribution. The event log records application write actions. Strict Pydantic schemas reject unknown fields; response headers restrict browser capabilities. Containers use non-root Nginx, read-only root filesystems, dropped Linux capabilities, no-new-privileges, temporary filesystems, and memory/PID limits. The Docker volume remains persistent. Keep credentials private, restrict access with Tailscale, and back up the volume before upgrades. This is not a hardened public-Internet service.
 
 ## Roadmap
 
