@@ -8,24 +8,49 @@ services:
       MRECON_CORS_ORIGINS: http://localhost:8080
     volumes:
       - mrecon_data:/data
-    expose: ["8000"]
+    expose:
+      - "8000"
     restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    pids_limit: 100
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
-    security_opt: [no-new-privileges:true]
-    cap_drop: [ALL]
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
   web:
     build:
       context: ./frontend
-    ports: ["8080:8080"]
+    ports:
+      - "8080:8080"
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
-    security_opt: [no-new-privileges:true]
-    cap_drop: [ALL]
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+      - /var/cache/nginx:rw,noexec,nosuid,size=32m
+      - /var/run:rw,noexec,nosuid,size=8m
+    pids_limit: 80
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 volumes:
   mrecon_data:

@@ -11,9 +11,46 @@ function Metric({label,value,Icon}){return <div className="metric"><div classNam
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function MapView({rows,onPick}) {
  const el=useRef(null),map=useRef(null),pins=useRef([]);
- useEffect(()=>{if(!el.current||map.current)return;const m=new maplibregl.Map({container:el.current,style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap contributors"}},layers:[{id:"osm",type:"raster",source:"osm"}]},center:[0,18],zoom:1.35});m.addControl(new maplibregl.NavigationControl(),"top-right");map.current=m;return()=>{pins.current.forEach(p=>p.remove());m.remove();map.current=null}},[]);
- useEffect(()=>{if(!map.current)return;pins.current.forEach(p=>p.remove());pins.current=[];rows.filter(x=>x.latitude!==null&&x.longitude!==null).forEach(x=>{const marker=new maplibregl.Marker({color:"#dce3eb"}).setLngLat([x.longitude,x.latitude]).setPopup(new maplibregl.Popup({offset:18}).setText(x.title)).addTo(map.current);pins.current.push(marker)})},[rows]);
- return <div className="mapbox"><div className="mapcanvas" ref={el}/><div className="maplegend"><span>● Analyst-entered coordinates</span><span>© OpenStreetMap</span></div></div>
+ const [tileError,setTileError]=useState(false);
+ useEffect(()=>{
+  if(!el.current||map.current)return;
+  const m=new maplibregl.Map({
+   container:el.current,
+   style:{version:8,sources:{osm:{type:"raster",tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:"© OpenStreetMap contributors"}},layers:[{id:"osm",type:"raster",source:"osm"}]},
+   center:[0,18],zoom:1.35,minZoom:1,maxZoom:18,renderWorldCopies:false
+  });
+  m.addControl(new maplibregl.NavigationControl({showCompass:true}),"top-right");
+  m.addControl(new maplibregl.FullscreenControl(),"top-right");
+  m.addControl(new maplibregl.ScaleControl({maxWidth:110,unit:"metric"}),"bottom-left");
+  m.on("error",()=>setTileError(true));
+  m.on("load",()=>setTileError(false));
+  map.current=m;
+  return ()=>{pins.current.forEach(p=>p.remove());pins.current=[];m.remove();map.current=null};
+ },[]);
+ useEffect(()=>{
+  if(!map.current)return;
+  pins.current.forEach(p=>p.remove());pins.current=[];
+  const valid=rows.filter(x=>Number.isFinite(Number(x.latitude))&&Number.isFinite(Number(x.longitude))&&x.latitude!==null&&x.longitude!==null);
+  valid.forEach(x=>{
+   const marker=new maplibregl.Marker({color:"#dce3eb"})
+    .setLngLat([Number(x.longitude),Number(x.latitude)])
+    .setPopup(new maplibregl.Popup({offset:18,maxWidth:"280px"}).setText(x.title||"Recorded observation"))
+    .addTo(map.current);
+   pins.current.push(marker);
+  });
+  if(valid.length===1){
+   map.current.easeTo({center:[Number(valid[0].longitude),Number(valid[0].latitude)],zoom:8,duration:500});
+  } else if(valid.length>1){
+   const bounds=new maplibregl.LngLatBounds();
+   valid.forEach(x=>bounds.extend([Number(x.longitude),Number(x.latitude)]));
+   map.current.fitBounds(bounds,{padding:{top:70,bottom:70,left:70,right:70},maxZoom:10,duration:500});
+  }
+ },[rows]);
+ return <div className="mapbox">
+  <div className="mapcanvas" ref={el}/>
+  {tileError&&<div className="mapnotice" role="status">Basemap temporarily unavailable. Recorded coordinates remain saved.</div>}
+  <div className="maplegend"><span>● Analyst-entered coordinates · {rows.length} records</span><span>© OpenStreetMap</span></div>
+ </div>
 }
 function CaseRows({rows,onStatus,detail=false}){return <div className="case-list">{rows.map(c=><div className="case-row" key={c.id}><FileText size={15}/><div className="case-info"><b>{c.title}</b><small>{c.category} · {stamp(c.updated_at)}</small>{detail&&c.summary&&<p>{c.summary}</p>}</div><select value={c.status} onChange={e=>onStatus(c,e.target.value)}><option>OPEN</option><option>ACTIVE</option><option>CLOSED</option></select></div>)}{!rows.length&&<p className="empty">No records yet.</p>}</div>}
 export default function App(){

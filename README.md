@@ -63,3 +63,28 @@ The API key is a single shared-instance credential, not multi-user identity mana
 ## Roadmap
 
 Next hardening work: user accounts and roles, encrypted backups, exportable evidence bundles, source-specific feed adapters with SSRF-safe allowlists, schema migrations, and on-device UNO Q performance testing.
+## Updating an existing Docker deployment
+
+Before updating, keep the current `.env` and named volume. Do **not** run `docker compose down -v`.
+
+For the hardening branch:
+
+```sh
+cd ~/MRECON
+git fetch origin
+git switch hardening-v1
+git pull --ff-only origin hardening-v1
+docker compose config
+docker compose build --pull
+docker compose up -d
+docker compose ps
+docker compose logs --tail=80 api web
+```
+
+The commands rebuild and recreate services without deleting `mrecon_data`. The existing API key in `.env` is preserved. If `docker compose config` reports an error, stop there and do not run the build/up commands until it is resolved.
+
+## Hardening branch status
+
+The `hardening-v1` branch currently improves the MapLibre map (navigation, fullscreen, scale, automatic framing of recorded coordinates and a tile-error notice), fixes the OpenStreetMap Content Security Policy permission, and runs the frontend as an unprivileged Nginx user with read-only container filesystems, temporary writable mounts, dropped Linux capabilities, PID limits and health checks.
+
+**Important:** this is an incremental hardening pass, not yet the complete security roadmap. The current shared API-key authentication remains in place; individual user accounts and role-based authorization still need implementation and testing before describing the deployment as multi-user secure.
