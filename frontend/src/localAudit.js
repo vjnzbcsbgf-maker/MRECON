@@ -4,6 +4,7 @@ const INFO=new TextEncoder().encode("MRECON local audit AES-256-GCM v1");
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 
 async function deriveKey(apiKey,salt){
+  if(!globalThis.crypto?.subtle)throw new Error("Web Crypto requiere HTTPS o localhost; abre MRECON mediante Tailscale Serve HTTPS.");
   const material=await crypto.subtle.importKey("raw",encoder.encode(apiKey),"HKDF",false,["deriveKey"]);
   return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt,info:INFO},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
