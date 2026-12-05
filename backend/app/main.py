@@ -1,15 +1,18 @@
-import os, sqlite3
+import os, sqlite3, hmac, time
+from collections import defaultdict, deque
+from threading import Lock
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl
 
 DB_PATH = Path(os.getenv("MRECON_DB_PATH", "./mrecon.db"))
 API_KEY = os.getenv("MRECON_API_KEY", "")
+READONLY_KEYS = {x.strip() for x in os.getenv("MRECON_READONLY_API_KEYS", "").split(",") if len(x.strip()) >= 24}
 if len(API_KEY) < 24:
     raise RuntimeError("MRECON_API_KEY must be configured with at least 24 characters")
 
@@ -55,11 +58,20 @@ def init_db():
           identifier TEXT NOT NULL, scope TEXT NOT NULL, notes TEXT NOT NULL,
           created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
 
-def require_api_key(x_mrecon_key: str | None = Header(default=None)):
-    if x_mrecon_key is None or x_mrecon_key != API_KEY:
+def require_api_key(request: Request, x_mrecon_key: str | None = Header(default=None)):
+    if not x_mrecon_key:
         raise HTTPException(status_code=401, detail="Unauthorized")
+    if hmac.compare_digest(x_mrecon_key, API_KEY):
+        request.state.mrecon_role = "admin"
+        return "admin"
+    if any(hmac.compare_digest(x_mrecon_key, candidate) for candidate in READONLY_KEYS):
+        if request.method not in ("GET", "HEAD"):
+            raise HTTPException(status_code=403, detail="Read-only credential")
+        request.state.mrecon_role = "viewer"
+        return "viewer"
+    raise HTTPException(status_code=401, detail="Unauthorized")
 
-app = FastAPI(title="MRECON API", version="0.2.0")
+app = FastAPI(title="MRECON API", version="0.3.0", docs_url=None, redoc_url=None)\n\n@app.middleware("http")\nasync def security_headers(request: Request, call_next):\n    response = await call_next(request)\n    response.headers["X-Content-Type-Options"] = "nosniff"\n    response.headers["X-Frame-Options"] = "DENY"\n    response.headers["Referrer-Policy"] = "no-referrer"\n    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"\n    response.headers["Cache-Control"] = "no-store"\n    return response
 origins = [x.strip() for x in os.getenv("MRECON_CORS_ORIGINS", "http://localhost:8080").split(",") if x.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET","POST","PATCH"], allow_headers=["*"])
 
@@ -67,22 +79,22 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET","
 def startup():
     init_db()
 
-class CaseCreate(BaseModel):
+class StrictModel(BaseModel):\n    model_config = {"extra": "forbid", "str_strip_whitespace": True}\n\nclass CaseCreate(StrictModel):
     title: str = Field(min_length=3, max_length=120)
     category: Literal["GEOINT","OSINT","ASSET","THREAT","GENERAL"] = "GENERAL"
     summary: str = Field(default="", max_length=4000)
 
-class CaseUpdate(BaseModel):
+class CaseUpdate(StrictModel):
     status: Literal["OPEN","ACTIVE","CLOSED"]
 
-class SourceCreate(BaseModel):
+class SourceCreate(StrictModel):
     name: str = Field(min_length=2, max_length=120)
     kind: Literal["NEWS","GOVERNMENT","RESEARCH","SOCIAL","TECHNICAL","OTHER"] = "OTHER"
     url: HttpUrl
     reliability: Literal["UNASSESSED","HIGH","MEDIUM","LOW"] = "UNASSESSED"
     notes: str = Field(default="", max_length=2000)
 
-class ObservationCreate(BaseModel):
+class ObservationCreate(StrictModel):
     case_id: str | None = None
     source_id: str | None = None
     kind: Literal["GEOINT","OSINT","THREAT","NOTE"] = "NOTE"
@@ -93,7 +105,7 @@ class ObservationCreate(BaseModel):
     confidence: Literal["UNASSESSED","HIGH","MEDIUM","LOW"] = "UNASSESSED"
     observed_at: str = Field(default="", max_length=64)
 
-class AssetCreate(BaseModel):
+class AssetCreate(StrictModel):
     label: str = Field(min_length=2, max_length=120)
     asset_type: Literal["DOMAIN","IP","URL","SERVICE","OTHER"] = "OTHER"
     identifier: str = Field(min_length=2, max_length=255)
@@ -102,7 +114,7 @@ class AssetCreate(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status":"ok","service":"mrecon-api","version":"0.2.0","time":now()}
+    return {"status":"ok","service":"mrecon-api","version":"0.3.0","time":now()}
 
 @app.get("/api/v1/overview", dependencies=[Depends(require_api_key)])
 def overview():
