@@ -22,7 +22,9 @@ export default function App(){
  const [caseF,setCaseF]=useState({title:"",category:"GENERAL",summary:""});
  const [sourceF,setSourceF]=useState({name:"",kind:"OTHER",url:"",reliability:"UNASSESSED",notes:""});
  const [obsF,setObsF]=useState({case_id:"",source_id:"",kind:"GEOINT",title:"",details:"",latitude:"",longitude:"",confidence:"UNASSESSED"});
- const [assetF,setAssetF]=useState({label:"",asset_type:"DOMAIN",identifier:"",scope:"OWNED",notes:""});\n const [intake,setIntake]=useState({subject:"",profileUrl:"",purpose:"",scope:"",consent:false});\n const [intakeBusy,setIntakeBusy]=useState(false);
+ const [assetF,setAssetF]=useState({label:"",asset_type:"DOMAIN",identifier:"",scope:"OWNED",notes:""});
+  const [intake,setIntake]=useState({subject:"",profileUrl:"",purpose:"",scope:"",consent:false});
+  const [intakeBusy,setIntakeBusy]=useState(false);
  const headers=useMemo(()=>({"X-MRECON-Key":key,"Content-Type":"application/json"}),[key]);
  const api=useCallback(async(path,options={})=>{const res=await fetch(API+path,{...options,headers:{...headers,...options.headers}});if(!res.ok){let message="Request failed";try{message=(await res.json()).detail||message}catch{}throw Error(message)}return res.json()},[headers]);
  const load=useCallback(async()=>{if(!key)return;try{const values=await Promise.all([api("/overview"),api("/cases"),api("/sources"),api("/observations"),api("/assets"),api("/events")]);setOverview(values[0]);setCases(values[1]);setSources(values[2]);setObs(values[3]);setAssets(values[4]);setEvents(values[5]);setError("")}catch(e){setError(e.message);if(e.message==="Unauthorized"){sessionStorage.removeItem("mrecon_api_key");setAuth(false)}}},[api,key]);
