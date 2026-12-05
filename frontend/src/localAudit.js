@@ -14,6 +14,7 @@ function getSalt(){
   return Uint8Array.from(value.match(/.{2}/g)||[],x=>parseInt(x,16));
 }
 async function decryptLog(key){
+  if(!globalThis.crypto?.subtle)throw new Error("Web Crypto requiere HTTPS o localhost; abre MRECON mediante Tailscale Serve HTTPS.");
   const packed=localStorage.getItem(DATA_KEY);
   if(!packed)return [];
   const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0));
