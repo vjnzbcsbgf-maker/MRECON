@@ -1,9 +1,9 @@
 name: MRECON CI
 on:
   push:
-    branches: [main, recon-foundation]
+    branches: [main, recon-foundation, security-hardening, authorized-research-workspace]
   pull_request:
-    branches: [main]
+    branches: [main, security-hardening]
 permissions:
   contents: read
 jobs:
